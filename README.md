@@ -17,7 +17,7 @@ And finally the link is stored in the module folder to use shortcut on the smart
 
 ## Features
 
-- **Recipe Fetching:** Scrapes recipes from rezeptwelt.de using Axios and Cheerio.
+- **Recipe Fetching:** Scrapes recipes from rezeptwelt.de using Cheerio.
 - **Auto-Rotation:** Rotates the displayed recipe every 10 seconds.
 - **Periodic Updates:** Refreshes the recipe list every hour.
 - **Display Elements:** Shows the recipe title, image, and rating (with star icons via Iconify).
@@ -27,6 +27,8 @@ And finally the link is stored in the module folder to use shortcut on the smart
 - **Notification Handling:** Listens for `Cookidoo_view`, `Cookidoo_view_close` and `Cookidoo_add` notifications to simulate virtual clicks on the respective links.
 
 ## Installation
+
+Requires Node.js 20.18.1 or newer.
 
 1. **Clone the Repository:**
 
@@ -48,7 +50,7 @@ npm install
    ```
    cd ~/MagicMirror/modules/MMM-Cookidoo
    git pull
-   npm ci
+   npm install
    ```
 
 
@@ -69,7 +71,8 @@ To configure the module, add it to your MagicMirror `config/config.js` file:
     showRating: true,               // Display the rating with stars
     moduleWidth: "400px",           // Module width (applied to outer wrapper)
     showQR: true,                   // If true, display an inline QR-code next to the Cookidoo link.
-    qrSize: "50x50"                 // Size for the inline QR-code (e.g., "50x50"). Try with your smartphone.
+    qrSize: "120x120",              // Size for the inline QR-code. Much smaller codes are not scannable.
+    retryInterval: 5 * 60 * 1000    // Retry 5 minutes after a failed update
   }
 },
 ```
@@ -121,13 +124,13 @@ The cookidoo link is stored in `~/MagicMirror/modules/MMM-Cookidoo/cookidoo.link
   The main frontend module file which handles displaying the recipes and listening to notifications.
 
 - **node_helper.js**  
-  The backend helper which scrapes recipes from the website using Axios and Cheerio.
+  The backend helper which scrapes recipes from the website using Cheerio.
 
 - **MMM-Cookidoo.css**  
   The stylesheet for customizing the look of the module.
 
 - **package.json**  
-  Lists dependencies (axios and cheerio) and other project metadata.
+  Lists dependencies (cheerio) and other project metadata.
 
 ## License
 

@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "description": "A MagicMirror module to fetch and display random recipes from rezeptwelt.de",
   "main": "MMM-Cookidoo.js",
-  "scripts": {
-    "start": "node MMM-Cookidoo.js"
+  "engines": {
+    "node": ">=20.18.1"
   },
   "dependencies": {
     "cheerio": "^1.0.0-rc.12"
