@@ -10,33 +10,44 @@ Module.register("MMM-Cookidoo", {
     showRating: true,
     moduleWidth: "400px",
     showQR: true,            // If true, display an inline QR-code next to the Cookidoo link.
-    qrSize: "50x50"         // Size for the inline QR-code (e.g., "50x50")
+    qrSize: "120x120",       // Size for the inline QR-code. Much smaller codes are not scannable.
+    retryInterval: 5 * 60 * 1000  // Retry after a failed update (never later than updateInterval).
   },
 
   getScripts: function() {
     return ["https://code.iconify.design/2/2.0.4/iconify.min.js"];
   },
 
+  // Recipe that is currently displayed (undefined while loading).
+  getCurrentRecipe: function() {
+    return this.recipes[this.currentIndex];
+  },
+
+  getCookidooUrl: function(recipe) {
+    return "https://cookidoo.de/created-recipes/de-DE/add-to-cookidoo?partnerId=rezeptwelt-b20807&recipeUrl=" +
+           encodeURIComponent(recipe.link);
+  },
+
   notificationReceived: function(notification, payload, sender) {
     if (notification === "Cookidoo_view") {
-      const viewLink = document.querySelector(".recipe-link");
-      if (viewLink) {
-        this.sendSocketNotification("GET_RECIPE_CONTENT", viewLink.href);
+      const recipe = this.getCurrentRecipe();
+      if (recipe) {
+        this.sendSocketNotification("GET_RECIPE_CONTENT", recipe.link);
       } else {
-        Log.error("View Recipe Link not found.");
+        Log.error("MMM-Cookidoo: no recipe loaded yet.");
       }
     } else if (notification === "Cookidoo_add") {
-      const addLink = document.querySelector(".cookidoo-link");
-      if (addLink) {
-//        console.log("Cookidoo link: " + addLink.href);
+      const recipe = this.getCurrentRecipe();
+      if (recipe) {
+        const url = this.getCookidooUrl(recipe);
         // Open the link in a new tab.
-        window.open(addLink.href, '_blank');
+        window.open(url, '_blank');
         // Save the link via the node helper.
-        this.sendSocketNotification("SAVE_COOKIDOO_LINK", addLink.href);
+        this.sendSocketNotification("SAVE_COOKIDOO_LINK", url);
         // show QR modal
-        this.showQrCodeModal(addLink.href);
+        this.showQrCodeModal(url);
       } else {
-        Log.error("Cookidoo Add Link not found.");
+        Log.error("MMM-Cookidoo: no recipe loaded yet.");
       }
     } else if (notification === "Cookidoo_view_close") {
       const modal = document.getElementById("view-modal");
@@ -48,9 +59,16 @@ Module.register("MMM-Cookidoo", {
 
   socketNotificationReceived: function(notification, payload) {
     if (notification === "RECIPES_RESULT") {
+      clearTimeout(this.retryTimer);
       this.recipes = payload;
       this.currentIndex = 0;
       this.updateDom();
+    } else if (notification === "RECIPES_ERROR") {
+      // Keep showing the current recipes and try again soon.
+      clearTimeout(this.retryTimer);
+      this.retryTimer = setTimeout(() => {
+        this.sendSocketNotification("GET_RECIPES", this.config.apiURL);
+      }, Math.min(this.config.retryInterval, this.config.updateInterval));
     } else if (notification === "RECIPE_CONTENT_RESULT") {
       this.showViewModal(payload);
     }
@@ -158,7 +176,7 @@ Module.register("MMM-Cookidoo", {
     const recipe = this.recipes[this.currentIndex];
     const headline = document.createElement("div");
     headline.className = "recipe-headline";
-    headline.innerHTML = recipe.title;
+    headline.textContent = recipe.title;
     wrapper.appendChild(headline);
     if (recipe.image) {
       const img = document.createElement("img");
@@ -172,7 +190,7 @@ Module.register("MMM-Cookidoo", {
     if (this.config.showRating) {
       const ratingContainer = document.createElement("div");
       ratingContainer.className = "rating-container";
-      let ratingNum = parseInt(recipe.rating);
+      let ratingNum = Math.round(parseFloat(recipe.rating));
       if (isNaN(ratingNum)) { ratingNum = 0; }
       for (let i = 0; i < ratingNum; i++) {
         const star = document.createElement("span");
@@ -183,15 +201,12 @@ Module.register("MMM-Cookidoo", {
       }
       const ratingText = document.createElement("span");
       ratingText.className = "rating-text";
-      ratingText.innerHTML = ` ${recipe.rating}/5`;
+      ratingText.textContent = ` ${recipe.rating}/5`;
       ratingContainer.appendChild(ratingText);
       wrapper.appendChild(ratingContainer);
     }
     // "View Recipe" link.
-    let recipeLink = recipe.link;
-    if (recipeLink && recipeLink.startsWith("/")) {
-      recipeLink = "https://www.rezeptwelt.de" + recipeLink;
-    }
+    const recipeLink = recipe.link;
     if (this.config.showRecipeLink) {
       const link = document.createElement("a");
       link.className = "recipe-link";
@@ -215,8 +230,7 @@ Module.register("MMM-Cookidoo", {
       
       const cookidooLink = document.createElement("a");
       cookidooLink.className = "cookidoo-link";
-      cookidooLink.href = "https://cookidoo.de/created-recipes/de-DE/add-to-cookidoo?partnerId=rezeptwelt-b20807&recipeUrl=" +
-                           encodeURIComponent(recipeLink);
+      cookidooLink.href = this.getCookidooUrl(recipe);
       cookidooLink.target = "_blank";
       cookidooLink.innerHTML = `
         <img src="https://assets.cookidoo.io/a2c/assets/logo_tm_white.svg" class="logo" alt="TM6 logo">

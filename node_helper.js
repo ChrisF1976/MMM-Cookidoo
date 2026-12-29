@@ -3,6 +3,54 @@ const cheerio = require("cheerio");
 const fs = require("fs");
 const path = require("path");
 
+const BASE_URL = "https://www.rezeptwelt.de";
+
+// Recipe pages contain user-written content, so only this HTML is passed on.
+const ALLOWED_TAGS = new Set((
+  "a b blockquote br div em figcaption figure h1 h2 h3 h4 h5 h6 hr i img li ol p " +
+  "section small span strong sub sup table tbody td th thead tr u ul"
+).split(" "));
+const ALLOWED_ATTRIBUTES = new Set(["alt", "class", "colspan", "height", "href", "rowspan", "src", "title", "width"]);
+// Removed including their content; other unknown tags are only unwrapped.
+const REMOVED_TAGS =
+  "script, style, noscript, template, iframe, object, embed, svg, math, link, meta, base, " +
+  "title, button, input, select, textarea, audio, video";
+
+// Resolve a URL against the recipe site. Returns null unless it is http(s).
+function toAbsoluteUrl(url, base) {
+  try {
+    const absolute = new URL(url, base);
+    return ["http:", "https:"].includes(absolute.protocol) ? absolute.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function sanitize($, $root, baseUrl) {
+  $root.find(REMOVED_TAGS).remove();
+  $root.find("*").addBack().contents().filter((i, node) => node.type === "comment").remove();
+  $root.find("*").each((i, elem) => {
+    const $elem = $(elem);
+    if (!ALLOWED_TAGS.has(elem.name)) {
+      $elem.replaceWith($elem.contents());
+      return;
+    }
+    for (const [name, value] of Object.entries(elem.attribs)) {
+      if (!ALLOWED_ATTRIBUTES.has(name)) {
+        $elem.removeAttr(name);
+      } else if (name === "href" || name === "src") {
+        const url = toAbsoluteUrl(value, baseUrl);
+        if (url) {
+          $elem.attr(name, url);
+        } else {
+          $elem.removeAttr(name);
+        }
+      }
+    }
+  });
+  return $root.html();
+}
+
 module.exports = NodeHelper.create({
   start: function () {
     console.log("MMM-Cookidoo node_helper started.");
@@ -38,11 +86,7 @@ module.exports = NodeHelper.create({
           const $elem = $(elem);
 
           const title = $elem.find("a.fw-bold.recipe-link").text().trim();
-          let link = $elem.find("a.fw-bold.recipe-link").attr("href");
-
-          if (link && link.startsWith("/")) {
-            link = "https://www.rezeptwelt.de" + link;
-          }
+          const link = toAbsoluteUrl($elem.find("a.fw-bold.recipe-link").attr("href"), BASE_URL);
 
           const image = $elem.find("a.recipe-link img").attr("src");
           const rating = $elem.find("span.rate-amount").text().trim();
@@ -55,7 +99,7 @@ module.exports = NodeHelper.create({
             .text()
             .trim();
 
-          if (title) {
+          if (title && link) {
             recipes.push({
               title,
               link,
@@ -67,11 +111,15 @@ module.exports = NodeHelper.create({
           }
         });
 
+        if (recipes.length === 0) {
+          throw new Error("No recipes found on page.");
+        }
+
         self.sendSocketNotification("RECIPES_RESULT", recipes);
       })
       .catch(err => {
         console.error("Error fetching recipes:", err);
-        self.sendSocketNotification("RECIPES_RESULT", []);
+        self.sendSocketNotification("RECIPES_ERROR");
       });
   },
 
@@ -97,10 +145,11 @@ module.exports = NodeHelper.create({
           "div.recipe-cooking-today.bg-primary-subtle.py-5.d-flex.flex-column.align-items-center.gap-4"
         ).remove();
 
-        let content = $(".recipe-content").html();
-        if (!content) {
-          content = $("body").html();
+        let $content = $(".recipe-content").first();
+        if (!$content.length) {
+          $content = $("body");
         }
+        const content = sanitize($, $content, url);
 
         self.sendSocketNotification("RECIPE_CONTENT_RESULT", content);
       })
