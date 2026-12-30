@@ -2,6 +2,8 @@
 
 MMM-Cookidoo is a MagicMirror² module that fetches and displays random recipes from [rezeptwelt.de](https://www.rezeptwelt.de/rezepte/rezeptedestages/liste). It rotates through the recipes, showing details like the title, image, and rating. The module also provides clickable links for viewing the full recipe and for adding the recipe to Cookidoo. Additionally, it supports notifications to trigger virtual clicks on these links.
 
+> **Unofficial project:** This module is a private, non-commercial project. It is not affiliated with, endorsed by, or supported by Vorwerk. Thermomix® and Cookidoo® are trademarks of the Vorwerk group and are used here only to describe what the module does.
+
 ![MMM-Cook](./MMM-Cookidoo.png)
 
 ## Today's Modifications
