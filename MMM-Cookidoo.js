@@ -233,7 +233,9 @@ Module.register("MMM-Cookidoo", {
       cookidooLink.href = this.getCookidooUrl(recipe);
       cookidooLink.target = "_blank";
       cookidooLink.innerHTML = `
-        <img src="https://assets.cookidoo.io/a2c/assets/logo_tm_white.svg" class="logo" alt="TM6 logo">
+        <svg class="logo" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M7 14h18v10a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3zM7 18H3M25 18h4M5 14h22M12 10q-2-2 0-4t0-4M20 10q-2-2 0-4t0-4"/>
+        </svg>
         <div class="text-container-simple-widget">
           <div class="text-container-inner">
             <span class="main-text-block">Zu&nbsp;Cookidoo<span class="registered-sign">®</span></span>
