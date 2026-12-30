@@ -81,8 +81,9 @@
 }
 
 .MMM-Cookidoo .cookidoo-link .logo {
-  max-width: 50px;
-  height: auto;
+  flex: none;
+  width: 36px;
+  height: 36px;
   display: inline-block;
   vertical-align: middle;
   margin-right: 10px;
